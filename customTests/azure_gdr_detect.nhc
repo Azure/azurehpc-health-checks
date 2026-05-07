@@ -1,0 +1,90 @@
+#!/bin/bash
+
+# GPUDirect RDMA mode selection.
+#
+# AzNHC's GDR-dependent checks (check_ib_bw_gdr,
+# check_nccl_allreduce_ib_loopback) historically relied on the legacy
+# `nvidia-peermem` kernel module, which patches `ib_core` via
+# `ib_register_peer_memory_client()`. That symbol is only exported by
+# the proprietary Mellanox/DOCA-OFED `ib_core`, so on hosts running the
+# upstream kernel (e.g. Ubuntu 24.04 / 26.04 with linux-azure 6.x/7.x,
+# RHEL 9.x with the inbox driver, or any image that intentionally skips
+# DOCA-OFED), `modprobe nvidia-peermem` returns EINVAL and every GDR
+# check fails at MR registration time.
+#
+# Modern stacks instead use the DMA-BUF path:
+#   - kernel mlx5_ib: ib_umem_dmabuf_get() (upstream >= 5.12)
+#   - NVIDIA driver: gpu_dmabuf export (R515+ open kernel modules)
+#   - rdma-core: ibv_reg_dmabuf_mr() (>= 36)
+#   - CUDA: cuMemGetHandleForAddressRange(... DMA_BUF_FD ...) (>= 11.7)
+#   - NCCL:  NCCL_DMABUF_ENABLE=1 (>= 2.19)
+#
+# Selection policy (intentionally simple):
+#   1. If nvidia-peermem is loaded, use peermem. It's the historically
+#      validated path; if it's there it works.
+#   2. Otherwise, use DMA-BUF blindly. We don't probe kernel / driver /
+#      rdma-core versions because:
+#       a) the entire azhpc-images supported-distro matrix already
+#          satisfies the DMA-BUF prerequisites (linux >= 5.12, NVIDIA
+#          R515+, rdma-core >= 36);
+#       b) when DMA-BUF really *isn't* functional, the test fails fast
+#          with an explicit ib_write_bw / NCCL error -- the same
+#          outcome a more elaborate detector would produce, just with
+#          a clearer error message;
+#       c) version probes have non-trivial false-negative surface
+#          (driver re-numbering, custom kernels, MOFED-rebuilt
+#          libibverbs) that would silently downgrade healthy hosts to
+#          MEMORY_NONE.
+#
+# Functions exposed:
+#   detect_gdr_mode      -> echoes "dmabuf" | "peermem"
+#   gdr_mode_summary     -> human-readable explanation written to dbg log
+#
+# These probes are read-only against /sys and /proc -- no module load
+# attempts, no GPU allocations.
+
+# Probe paths (overridable in unit tests).
+: "${__GDR_PROC_MODULES:=/proc/modules}"
+: "${__GDR_MEMORY_PEERS_DIR:=/sys/kernel/mm/memory_peers}"
+
+function _peermem_loaded() {
+   # Primary signal: NVIDIA peer-memory module loaded in the kernel.
+   # Match both modern nvidia_peermem and legacy out-of-tree nv_peer_mem.
+   if grep -qE '^(nvidia_peermem|nv_peer_mem) ' "${__GDR_PROC_MODULES}" 2>/dev/null; then
+      return 0
+   fi
+   # Secondary signal: an NVIDIA client registered under MOFED's
+   # /sys/kernel/mm/memory_peers/ (e.g., nvidia-peermem, nv_mem, nv_mem_nc).
+   # Do not treat an empty memory_peers directory as loaded, because MOFED's
+   # ib_core creates that directory even when nvidia-peermem is not loaded.
+   if [[ -d "${__GDR_MEMORY_PEERS_DIR}" ]]; then
+      if compgen -G "${__GDR_MEMORY_PEERS_DIR}/nvidia*" >/dev/null || \
+         compgen -G "${__GDR_MEMORY_PEERS_DIR}/nv_mem*" >/dev/null; then
+         return 0
+      fi
+   fi
+   return 1
+}
+
+function detect_gdr_mode() {
+   # Prefer peermem when it's already loaded (DOCA/MOFED hosts);
+   # otherwise default to DMA-BUF and let the actual test be the
+   # source of truth.
+   if _peermem_loaded; then
+      echo "peermem"
+   else
+      echo "dmabuf"
+   fi
+}
+
+function gdr_mode_summary() {
+   local mode="${1:-$(detect_gdr_mode)}"
+   case "$mode" in
+      peermem)
+         dbg "GDR mode: legacy nvidia-peermem (detected via /proc/modules or /sys/kernel/mm/memory_peers). ib_write_bw will use --use_cuda."
+         ;;
+      dmabuf)
+         dbg "GDR mode: DMA-BUF (no peermem detected). ib_write_bw will use --use_cuda_dmabuf; NCCL_DMABUF_ENABLE=1 will be set."
+         ;;
+   esac
+}

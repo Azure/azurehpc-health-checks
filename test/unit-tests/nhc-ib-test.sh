@@ -5,7 +5,7 @@
 source ${AZ_NHC_ROOT:-$NHC_DIR}/test/unit-tests/nhc-test-common.sh
 source $AZ_NHC_ROOT/customTests/azure_common.nhc
 
-azure_ib_link_flapping_test=( "azure_ib_link_flapping.nhc" )
+azure_ib_link_flapping_test=( "azure_ib_link_flapping.nhc" "azure_gdr_detect.nhc" "azure_nccl_allreduce_ib_loopback.nhc" )
  
 for check in "${azure_ib_link_flapping_test[@]}" ; do
     source $AZ_NHC_ROOT/customTests/$check
@@ -91,5 +91,65 @@ done
 
     # Check that no link flaps were detected
     [[ -z "$awk_file_counts" ]]
+}
+
+@test "detect_gdr_mode: defaults to dmabuf when memory_peers has no NVIDIA client and module is absent" {
+    local tmp_dir
+    tmp_dir=$(mktemp -d)
+    mkdir -p "$tmp_dir/memory_peers"
+    printf 'mlx5_ib 491520 0 - Live 0x0\n' > "$tmp_dir/modules"
+
+    run env \
+        __GDR_PROC_MODULES="$tmp_dir/modules" \
+        __GDR_MEMORY_PEERS_DIR="$tmp_dir/memory_peers" \
+        bash -c "source '$AZ_NHC_ROOT/customTests/azure_gdr_detect.nhc' && detect_gdr_mode"
+    [ "$status" -eq 0 ]
+    [ "$output" = "dmabuf" ]
+
+    mkdir -p "$tmp_dir/memory_peers/amdgpu"
+    run env \
+        __GDR_PROC_MODULES="$tmp_dir/modules" \
+        __GDR_MEMORY_PEERS_DIR="$tmp_dir/memory_peers" \
+        bash -c "source '$AZ_NHC_ROOT/customTests/azure_gdr_detect.nhc' && detect_gdr_mode"
+    rm -rf "$tmp_dir"
+
+    [ "$status" -eq 0 ]
+    [ "$output" = "dmabuf" ]
+}
+
+@test "check_nccl_allreduce_ib_loopback: preserves GDR_MODE and GPU count when TOPOFILE is empty" {
+    local tmp_dir
+    tmp_dir=$(mktemp -d)
+    local args_file="$tmp_dir/mpirun_args"
+    : > "$tmp_dir/modules"
+
+    run env \
+        __GDR_PROC_MODULES="$tmp_dir/modules" \
+        __GDR_MEMORY_PEERS_DIR="$tmp_dir/nonexistent" \
+        AZ_NHC_ROOT="$AZ_NHC_ROOT" \
+        ARGS_FILE="$args_file" \
+        bash -c '
+            source "$AZ_NHC_ROOT/test/unit-tests/nhc-test-common.sh"
+            source "$AZ_NHC_ROOT/customTests/azure_nccl_allreduce_ib_loopback.nhc"
+            check_all_reduce_dependencies() { return 0; }
+            nvidia-smi() { printf "GPU 0\nGPU 1\nGPU 2\nGPU 3\n"; }
+            mpirun() {
+                printf "%s\n" "$*" > "$ARGS_FILE"
+                echo "# Avg bus bandwidth    : 52.5"
+                return 0
+            }
+            check_nccl_allreduce_ib_loopback 48.0 1 16G
+        '
+    local captured=""
+    if [[ -f "$args_file" ]]; then
+        captured=$(<"$args_file")
+    fi
+    rm -rf "$tmp_dir"
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"GDR mode: dmabuf"* ]]
+    [[ "$captured" == *"-np 4 --map-by ppr:4:node"* ]]
+    [[ "$captured" == *"-x NCCL_TOPO_FILE= "* ]]
+    [[ "$captured" == *"-x NCCL_DMABUF_ENABLE=1"* ]]
 }
 
