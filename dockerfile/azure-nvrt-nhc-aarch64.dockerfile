@@ -40,13 +40,17 @@ RUN wget -qO - https://linux.mellanox.com/public/repo/doca/GPG-KEY-Mellanox.pub 
     apt-get update -y
 
 # Install IB user-space needed to compile OpenMPI/perftest with verbs support,
-# plus the prebuilt perftest binary itself (has GDR/--use_cuda support already).
+# plus the prebuilt perftest binary itself (has GDR --use_cuda and
+# --use_cuda_dmabuf support).
 RUN DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     rdma-core ibverbs-providers libibverbs-dev librdmacm-dev libibumad-dev    \
     infiniband-diags perftest ucx                                             \
     && mkdir -p ${AZ_NHC_ROOT}/bin ${AZ_NHC_ROOT}/LICENSES                    \
     && cp "$(command -v ib_write_bw)" ${AZ_NHC_ROOT}/bin/ib_write_bw          \
     && cp "$(command -v ib_write_bw)" ${AZ_NHC_ROOT}/bin/ib_write_bw_nongdr   \
+    && help_out="$("${AZ_NHC_ROOT}/bin/ib_write_bw" --help 2>&1 || true)"     \
+    && (grep -q -- '--use_cuda=' <<<"$help_out" || (echo "perftest: --use_cuda not found in ib_write_bw --help" && exit 1)) \
+    && (grep -q -- '--use_cuda_dmabuf' <<<"$help_out" || (echo "perftest: --use_cuda_dmabuf not found in ib_write_bw --help; this perftest build lacks DMA-BUF support" && exit 1)) \
     && (dpkg -L perftest | grep -i copyright | head -1 | xargs -I{} cp {} ${AZ_NHC_ROOT}/LICENSES/perftest_LICENSE || true) \
     && rm -rf /var/lib/apt/lists/*
 
