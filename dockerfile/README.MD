@@ -24,6 +24,7 @@ Notes:
 
 - To view the latest Nvidia/CUDA image current software versions take a look at the [CUDA Dockerfile](./azure-nvrt-nhc.dockerfile)
 - To view the latest AMD/ROCm image current software versions take a look at the [ROCm Dockerfile](./azure-rocm-nhc.dockerfile)
+- The NVLink health check uses NVML through `nvidia-ml-py`, installed in the NVIDIA image. When mounting custom tests from a checkout, use a matching image. To build it locally, run `./dockerfile/build_image.sh cuda` from the repository root.
 
 ## Run Modes ##
 

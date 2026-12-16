@@ -7,12 +7,65 @@ source $AZ_NHC_ROOT/customTests/azure_common.nhc
 
 
 
-gpu_test=( "azure_gpu_count.nhc" "azure_gpu_bandwidth.nhc" "azure_gpu_ecc.nhc" "azure_nccl_allreduce.nhc" "azure_ib_write_bw_gdr.nhc" "azure_ib_write_bw_non_gdr.nhc")
+gpu_test=( "azure_gpu_count.nhc" "azure_gpu_nvlink.nhc" "azure_gpu_bandwidth.nhc" "azure_gpu_ecc.nhc" "azure_nccl_allreduce.nhc" "azure_ib_write_bw_gdr.nhc" "azure_ib_write_bw_non_gdr.nhc")
 
 
 for check in "${gpu_test[@]}" ; do
     source $AZ_NHC_ROOT/customTests/$check
 done
+
+run_nvlink_with_states() {
+    export NVLINK_TEST_STATES="$1"
+    shift
+    export PYTHONPATH="$AZ_NHC_ROOT/test/data/nvlink"
+    export PYTHONDONTWRITEBYTECODE=1
+    function pass() { echo "$2"; }
+    run check_nvlink_status "$@"
+}
+
+@test "NVLink: check the minimum independently on each GPU" {
+    run_nvlink_with_states "111111111111000000,111111111111000000" 12
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"GPU 1 has 12/18 active NVLinks"* ]]
+    [[ "$output" == *"inactive links: 12, 13, 14, 15, 16, 17"* ]]
+
+    run_nvlink_with_states "111111111111000000,111111111110000000" 12
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"GPU 1 has 11/18 active NVLinks"*NHC2016* ]]
+}
+
+@test "NVLink: require all links by default and honor higher explicit minimums" {
+    run_nvlink_with_states "111"
+    [ "$status" -eq 0 ]
+
+    run_nvlink_with_states "110"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"2/3 active NVLinks"*NHC2016* ]]
+
+    run_nvlink_with_states "111" 4
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"3/3 active NVLinks (expected at least 4)"*NHC2016* ]]
+}
+
+@test "NVLink: no support is distinct from confirmed inactive links" {
+    run_nvlink_with_states unsupported
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"No NVLink ports reported"* ]]
+
+    run_nvlink_with_states unsupported 12
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"NVLink status is not supported by NVML"*NHCNA* ]]
+
+    run_nvlink_with_states "000"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"0/3 active NVLinks"*NHC2016* ]]
+}
+
+@test "NVLink: query errors do not report a link hardware fault" {
+    run_nvlink_with_states "1x"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"GPU 0: NVML query failed: Permission denied"*NHCNA* ]]
+}
 
 @test "Pass case: check_gpu_count" {
     set +e
