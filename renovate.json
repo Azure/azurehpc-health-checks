@@ -1,0 +1,23 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "enabledManagers": ["custom.jsonata"],
+  "schedule": ["before 6am on monday"],
+  "customManagers": [
+    {
+      "customType": "jsonata",
+      "description": "Track tool versions pinned in dockerfile/versions.json (sha256 must be refreshed with dockerfile/versions.py refresh)",
+      "fileFormat": "json",
+      "managerFilePatterns": ["/(^|\\/)dockerfile\\/versions\\.json$/"],
+      "matchStrings": [
+        "$.*[datasource].{\"depName\": depName, \"datasource\": datasource, \"currentValue\": version, \"extractVersion\": extractVersion}"
+      ]
+    }
+  ],
+  "packageRules": [
+    {
+      "matchManagers": ["custom.jsonata"],
+      "groupName": "NHC dockerfile tools"
+    }
+  ]
+}

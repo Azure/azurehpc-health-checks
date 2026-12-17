@@ -1,0 +1,75 @@
+{
+  "Version": 1,
+  "Registrations": [
+    {
+      "Component": {
+        "Type": "other",
+        "Other": {
+          "Name": "lbnl-nhc",
+          "Version": "1.4.3",
+          "DownloadUrl": "https://github.com/mej/nhc/releases/download/1.4.3/lbnl-nhc-1.4.3.tar.xz"
+        }
+      }
+    },
+    {
+      "Component": {
+        "Type": "other",
+        "Other": {
+          "Name": "openmpi",
+          "Version": "5.0.5",
+          "DownloadUrl": "https://download.open-mpi.org/release/open-mpi/v5.0/openmpi-5.0.5.tar.gz"
+        }
+      }
+    },
+    {
+      "Component": {
+        "Type": "other",
+        "Other": {
+          "Name": "nccl-tests",
+          "Version": "2.13.8",
+          "DownloadUrl": "https://github.com/NVIDIA/nccl-tests/archive/refs/tags/v2.13.8.tar.gz"
+        }
+      }
+    },
+    {
+      "Component": {
+        "Type": "other",
+        "Other": {
+          "Name": "nvbandwidth",
+          "Version": "0.4",
+          "DownloadUrl": "https://github.com/NVIDIA/nvbandwidth/archive/refs/tags/v0.4.tar.gz"
+        }
+      }
+    },
+    {
+      "Component": {
+        "Type": "other",
+        "Other": {
+          "Name": "perftest",
+          "Version": "23.10.0-0.29",
+          "DownloadUrl": "https://github.com/linux-rdma/perftest/releases/download/23.10.0-0.29/perftest-23.10.0-0.29.g0705c22.tar.gz"
+        }
+      }
+    },
+    {
+      "Component": {
+        "Type": "other",
+        "Other": {
+          "Name": "mlnx-ofed",
+          "Version": "23.07-0.5.1.2",
+          "DownloadUrl": "https://content.mellanox.com/ofed/MLNX_OFED-23.07-0.5.1.2/MLNX_OFED_LINUX-23.07-0.5.1.2-ubuntu22.04-x86_64.tgz"
+        }
+      }
+    },
+    {
+      "Component": {
+        "Type": "other",
+        "Other": {
+          "Name": "aocc-compiler",
+          "Version": "4.0.0_1",
+          "DownloadUrl": "https://download.amd.com/developer/eula/aocc-compiler/aocc-compiler-4.0.0_1_amd64.deb"
+        }
+      }
+    }
+  ]
+}

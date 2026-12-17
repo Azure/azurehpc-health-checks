@@ -24,8 +24,17 @@ The docker image is available publicly and can be pulled down the following ways
 
 Notes:
 
-- To view the latest Nvidia/CUDA image current software versions take a look at the [CUDA Dockerfile](./azure-nvrt-nhc.dockerfile)
+- To view the latest Nvidia/CUDA image current software versions take a look at [versions.json](./versions.json) (tool versions, sha256 checksums and download URLs used by the [CUDA Dockerfile](./azure-nvrt-nhc.dockerfile)) and the Dockerfile's base image
 - To view the latest AMD/ROCm image current software versions take a look at the [ROCm Dockerfile](./azure-rocm-nhc.dockerfile)
+
+#### Updating pinned versions (Nvidia/CUDA image) ####
+
+1. Edit `version` (and `git_hash` for perftest) in [versions.json](./versions.json). Renovate opens these PRs automatically for tracked tools.
+2. Refresh checksums: `python dockerfile/versions.py refresh` (use `--check` to verify only).
+3. Regenerate the Component Governance manifest: `python dockerfile/versions.py cgmanifest` (use `--check` to verify only).
+
+The Docker build fails if a downloaded file does not match its pinned sha256.
+
 
 ### aarch64 / Grace (GB200, GB300, ...) SKUs ###
 

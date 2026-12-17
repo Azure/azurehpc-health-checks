@@ -1,0 +1,58 @@
+{
+    "nhc": {
+        "name": "lbnl-nhc",
+        "version": "1.4.3",
+        "sha256": "dd752f1f2ea3a1e15412aed178562fc44a1251395c0bb4c69dfea1148750d158",
+        "url": "https://github.com/mej/nhc/releases/download/{version}/lbnl-nhc-{version}.tar.xz",
+        "datasource": "github-releases",
+        "depName": "mej/nhc"
+    },
+    "open_mpi": {
+        "name": "openmpi",
+        "version": "5.0.5",
+        "sha256": "5cbefa0780b84f4126743c40cdd6a334b2f0574cd7fd95050fb1ac0ddbb7f0b8",
+        "url": "https://download.open-mpi.org/release/open-mpi/v{major_minor}/openmpi-{version}.tar.gz",
+        "datasource": "github-tags",
+        "depName": "open-mpi/ompi",
+        "extractVersion": "^v(?<version>.+)$"
+    },
+    "nccl_test": {
+        "name": "nccl-tests",
+        "version": "2.13.8",
+        "sha256": "d079346a1ec309325669e6d974e7b0002a861351351d6f6f5a5e7bb2188bd6de",
+        "url": "https://github.com/NVIDIA/nccl-tests/archive/refs/tags/v{version}.tar.gz",
+        "datasource": "github-tags",
+        "depName": "NVIDIA/nccl-tests",
+        "extractVersion": "^v(?<version>.+)$"
+    },
+    "nv_bandwidth": {
+        "name": "nvbandwidth",
+        "version": "0.4",
+        "sha256": "c87eda04d5909d26c0d8756dd1a66ab048cf015dbb0d2719971dee182aa69212",
+        "url": "https://github.com/NVIDIA/nvbandwidth/archive/refs/tags/v{version}.tar.gz",
+        "datasource": "github-tags",
+        "depName": "NVIDIA/nvbandwidth",
+        "extractVersion": "^v(?<version>.+)$"
+    },
+    "perf_test": {
+        "name": "perftest",
+        "version": "23.10.0-0.29",
+        "git_hash": "g0705c22",
+        "sha256": "c8ec4d0bcf42343363a39153d4f21d9b318763abca2e7f070d9f02622c8f6173",
+        "url": "https://github.com/linux-rdma/perftest/releases/download/{version}/perftest-{version}.{git_hash}.tar.gz",
+        "datasource": "github-releases",
+        "depName": "linux-rdma/perftest"
+    },
+    "ofed": {
+        "name": "mlnx-ofed",
+        "version": "23.07-0.5.1.2",
+        "sha256": "77e032a48de4c040b2f2dd3bf2edd11921de7caff59c773ac35208514f72eff5",
+        "url": "https://content.mellanox.com/ofed/MLNX_OFED-{version}/MLNX_OFED_LINUX-{version}-ubuntu22.04-x86_64.tgz"
+    },
+    "aocc": {
+        "name": "aocc-compiler",
+        "version": "4.0.0_1",
+        "sha256": "3433e6f3da48e481a4ae00e4f8c990a429492f2d1ab8e5df8e35cd91aae44291",
+        "url": "https://download.amd.com/developer/eula/aocc-compiler/aocc-compiler-{version}_amd64.deb"
+    }
+}
