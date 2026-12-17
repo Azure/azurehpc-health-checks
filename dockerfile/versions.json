@@ -11,7 +11,7 @@
         "name": "openmpi",
         "version": "5.0.5",
         "sha256": "5cbefa0780b84f4126743c40cdd6a334b2f0574cd7fd95050fb1ac0ddbb7f0b8",
-        "url": "https://download.open-mpi.org/release/open-mpi/v5.0/openmpi-{version}.tar.gz",
+        "url": "https://download.open-mpi.org/release/open-mpi/v{major_minor}/openmpi-{version}.tar.gz",
         "datasource": "github-tags",
         "depName": "open-mpi/ompi",
         "extractVersion": "^v(?<version>.+)$"
@@ -53,7 +53,6 @@
         "name": "aocc-compiler",
         "version": "4.0.0_1",
         "sha256": "3433e6f3da48e481a4ae00e4f8c990a429492f2d1ab8e5df8e35cd91aae44291",
-        "url": "https://download.amd.com/developer/eula/aocc-compiler/aocc-compiler-{version}_amd64.deb",
-        "development_dependency": true
+        "url": "https://download.amd.com/developer/eula/aocc-compiler/aocc-compiler-{version}_amd64.deb"
     }
 }

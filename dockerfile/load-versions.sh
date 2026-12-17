@@ -7,7 +7,8 @@ _versions_json="${VERSIONS_JSON:-/opt/nhc-build/versions.json}"
 
 eval "$(jq -r '
     to_entries[] | .key as $k | .value as $v
-    | ($v | with_entries(select(.value | type == "string"))) as $s
+    | ($v | with_entries(select(.value | type == "string"))
+        | . + {major_minor: (.version | split(".")[:2] | join("."))}) as $s
     | (reduce ($s | to_entries[] | select(.key != "url")) as $e
         ($s.url; gsub("\\{" + $e.key + "\\}"; $e.value))) as $url
     | ($k | ascii_upcase) as $K

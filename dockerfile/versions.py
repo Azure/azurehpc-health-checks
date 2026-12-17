@@ -25,6 +25,7 @@ def load():
 
 def resolve_url(entry):
     fields = {k: v for k, v in entry.items() if isinstance(v, str) and k != "url"}
+    fields["major_minor"] = ".".join(entry["version"].split(".")[:2])
     return re.sub(r"\{(\w+)\}", lambda m: fields[m.group(1)], entry["url"])
 
 
@@ -65,8 +66,6 @@ def build_cgmanifest():
                 },
             }
         }
-        if entry.get("development_dependency"):
-            registration["DevelopmentDependency"] = True
         registrations.append(registration)
     return json.dumps({"Version": 1, "Registrations": registrations}, indent=2) + "\n"
 

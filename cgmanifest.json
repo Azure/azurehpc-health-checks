@@ -69,8 +69,7 @@
           "Version": "4.0.0_1",
           "DownloadUrl": "https://download.amd.com/developer/eula/aocc-compiler/aocc-compiler-4.0.0_1_amd64.deb"
         }
-      },
-      "DevelopmentDependency": true
+      }
     }
   ]
 }
