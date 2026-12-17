@@ -1,0 +1,32 @@
+name: Agnostic Unit Tests
+
+on:
+  pull_request:
+    branches:
+      - main
+      - releases/*
+
+permissions:
+  contents: read
+
+jobs:
+  agnostic-unit-tests:
+    name: agnostic unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install bats
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bats
+
+      - name: Run SKU-agnostic unit tests
+        env:
+          TERM: xterm
+        run: ./test/unit-tests/run_tests_agnostic.sh -d "$GITHUB_WORKSPACE"

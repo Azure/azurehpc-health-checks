@@ -59,7 +59,9 @@ fi
 export NHC_DIR
 source "$NHC_DIR/test/unit-tests/nhc-test-common.sh"
 
-# Run Unit Tests
-bats --pretty "$NHC_DIR/test/unit-tests/nhc-hardware-test.sh"
-bats --pretty "$NHC_DIR/test/unit-tests/nhc-ib-test.sh"
-bats --pretty "$NHC_DIR/test/unit-tests/nhc-gpu-agnostic.sh"
+# Run Unit Tests, failing if any suite fails
+status=0
+bats --pretty "$NHC_DIR/test/unit-tests/nhc-hardware-test.sh" || status=1
+bats --pretty "$NHC_DIR/test/unit-tests/nhc-ib-test.sh" || status=1
+bats --pretty "$NHC_DIR/test/unit-tests/nhc-gpu-agnostic.sh" || status=1
+exit $status
