@@ -5,15 +5,6 @@ FROM nvcr.io/nvidia/cuda:12.4.1-cudnn-devel-ubuntu22.04 AS builder
 
 SHELL ["/bin/bash", "-c"]
 
-ENV OFED_VERSION=23.07-0.5.1.2
-ENV NHC_VERSION=1.4.3
-ENV AOCC_VERSION=4.0.0_1
-ENV PERF_TEST_VERSION=23.10.0
-ENV PERF_TEST_HASH=g0705c22
-ENV NV_BANDWIDTH_VERSION=0.4
-ENV OPEN_MPI_VERSION=5.0.5
-ENV NCCL_TEST_VERSION=2.13.8
-
 ENV AZ_NHC_ROOT="/azure-nhc"
 ENV MPI_HOME=/opt/openmpi
 
@@ -21,22 +12,25 @@ WORKDIR /tmp
 
 RUN apt-get update -y && DEBIAN_FRONTEND=noninteractive \
     apt-get install -y --no-install-recommends          \
-    git wget curl ca-certificates                       \
+    git wget curl ca-certificates jq                    \
     cmake build-essential                               \
     libpci-dev libboost-program-options-dev              \
     libssl-dev devscripts bats                          \
     && rm -rf /var/lib/apt/lists/*
 
+# Pinned tool versions and checksums live in versions.json (sourced by each RUN below)
+COPY dockerfile/versions.json dockerfile/load-versions.sh /opt/nhc-build/
+
 # Install OFED (needed for compiling OpenMPI, perftest with IB support)
-RUN cd /tmp && \
-    wget -q https://content.mellanox.com/ofed/MLNX_OFED-${OFED_VERSION}/MLNX_OFED_LINUX-${OFED_VERSION}-ubuntu22.04-x86_64.tgz && \
-    tar xzf MLNX_OFED_LINUX-${OFED_VERSION}-ubuntu22.04-x86_64.tgz && \
+RUN . /opt/nhc-build/load-versions.sh && cd /tmp && \
+    fetch_verify "${OFED_URL}" "${OFED_SHA256}" ofed.tgz && \
+    tar xzf ofed.tgz && \
     MLNX_OFED_LINUX-${OFED_VERSION}-ubuntu22.04-x86_64/mlnxofedinstall --user-space-only --without-fw-update --without-ucx-cuda --force && \
-    rm -rf /tmp/MLNX_OFED_LINUX*
+    rm -rf /tmp/MLNX_OFED_LINUX* /tmp/ofed.tgz
 
 # Build OpenMPI
-RUN cd /tmp && \
-    wget -q "https://download.open-mpi.org/release/open-mpi/v5.0/openmpi-${OPEN_MPI_VERSION}.tar.gz" && \
+RUN . /opt/nhc-build/load-versions.sh && cd /tmp && \
+    fetch_verify "${OPEN_MPI_URL}" "${OPEN_MPI_SHA256}" openmpi-${OPEN_MPI_VERSION}.tar.gz && \
     tar -xf openmpi-${OPEN_MPI_VERSION}.tar.gz && \
     cd openmpi-${OPEN_MPI_VERSION} && \
     mkdir -p ${AZ_NHC_ROOT}/LICENSES && \
@@ -50,8 +44,9 @@ RUN cd /tmp && \
 RUN cp /usr/share/doc/libnccl2/copyright ${AZ_NHC_ROOT}/LICENSES/nccl_LICENSE.txt || true
 
 # Build NCCL-Tests
-RUN cd /tmp && \
-    wget -q -O - https://github.com/NVIDIA/nccl-tests/archive/refs/tags/v${NCCL_TEST_VERSION}.tar.gz | tar -xz && \
+RUN . /opt/nhc-build/load-versions.sh && cd /tmp && \
+    fetch_verify "${NCCL_TEST_URL}" "${NCCL_TEST_SHA256}" nccl-tests.tar.gz && \
+    tar -xzf nccl-tests.tar.gz && rm nccl-tests.tar.gz && \
     cd nccl-tests-${NCCL_TEST_VERSION} && \
     make MPI=1 MPI_HOME=${MPI_HOME} CUDA_HOME=/usr/local/cuda && \
     mkdir -p /opt/nccl-tests/build && \
@@ -59,8 +54,8 @@ RUN cd /tmp && \
     rm -rf /tmp/nccl-tests-${NCCL_TEST_VERSION}
 
 # Build NHC
-RUN cd /tmp && \
-    wget -O nhc-${NHC_VERSION}.tar.xz https://github.com/mej/nhc/releases/download/${NHC_VERSION}/lbnl-nhc-${NHC_VERSION}.tar.xz && \
+RUN . /opt/nhc-build/load-versions.sh && cd /tmp && \
+    fetch_verify "${NHC_URL}" "${NHC_SHA256}" nhc-${NHC_VERSION}.tar.xz && \
     tar -xf nhc-${NHC_VERSION}.tar.xz && \
     rm -f nhc-${NHC_VERSION}.tar.xz && \
     cd lbnl-nhc-${NHC_VERSION} && \
@@ -72,8 +67,8 @@ RUN cd /tmp && \
 
 # Build stream (AOCC compiled, extract libomp, discard compiler)
 COPY customTests/stream/Makefile /tmp/stream/
-RUN cd /tmp && \
-    wget https://download.amd.com/developer/eula/aocc-compiler/aocc-compiler-${AOCC_VERSION}_amd64.deb && \
+RUN . /opt/nhc-build/load-versions.sh && cd /tmp && \
+    fetch_verify "${AOCC_URL}" "${AOCC_SHA256}" aocc-compiler-${AOCC_VERSION}_amd64.deb && \
     apt-get update -y && apt-get install -y ./aocc-compiler-${AOCC_VERSION}_amd64.deb && \
     rm aocc-compiler-${AOCC_VERSION}_amd64.deb && \
     mkdir -p ${AZ_NHC_ROOT}/bin ${AZ_NHC_ROOT}/lib && \
@@ -85,8 +80,9 @@ RUN cd /tmp && \
     rm -rf /tmp/stream /opt/AMD
 
 # Build Perf-Test (GDR version)
-RUN mkdir -p /tmp/perftest && \
-    wget -q -O - https://github.com/linux-rdma/perftest/releases/download/${PERF_TEST_VERSION}-0.29/perftest-${PERF_TEST_VERSION}-0.29.${PERF_TEST_HASH}.tar.gz | tar -xz --strip=1 -C /tmp/perftest && \
+RUN . /opt/nhc-build/load-versions.sh && mkdir -p /tmp/perftest && \
+    fetch_verify "${PERF_TEST_URL}" "${PERF_TEST_SHA256}" /tmp/perftest.tar.gz && \
+    tar -xzf /tmp/perftest.tar.gz --strip=1 -C /tmp/perftest && \
     cd /tmp/perftest && \
     ./configure CUDA_H_PATH=/usr/local/cuda/include/cuda.h && \
     make -j$(nproc) && \
@@ -95,17 +91,18 @@ RUN mkdir -p /tmp/perftest && \
     rm -rf /tmp/perftest
 
 # Build Perf-Test (non-GDR version)
-RUN mkdir -p /tmp/perftest_nongdr && \
-    wget -q -O - https://github.com/linux-rdma/perftest/releases/download/${PERF_TEST_VERSION}-0.29/perftest-${PERF_TEST_VERSION}-0.29.${PERF_TEST_HASH}.tar.gz | tar -xz --strip=1 -C /tmp/perftest_nongdr && \
+RUN . /opt/nhc-build/load-versions.sh && mkdir -p /tmp/perftest_nongdr && \
+    tar -xzf /tmp/perftest.tar.gz --strip=1 -C /tmp/perftest_nongdr && \
     cd /tmp/perftest_nongdr && \
     ./configure && \
     make -j$(nproc) && \
     cp ib_write_bw ${AZ_NHC_ROOT}/bin/ib_write_bw_nongdr && \
-    rm -rf /tmp/perftest_nongdr
+    rm -rf /tmp/perftest_nongdr /tmp/perftest.tar.gz
 
 # Build nvbandwidth
-RUN cd /tmp && \
-    wget -q -O - https://github.com/NVIDIA/nvbandwidth/archive/refs/tags/v${NV_BANDWIDTH_VERSION}.tar.gz | tar -xz && \
+RUN . /opt/nhc-build/load-versions.sh && cd /tmp && \
+    fetch_verify "${NV_BANDWIDTH_URL}" "${NV_BANDWIDTH_SHA256}" nvbandwidth.tar.gz && \
+    tar -xzf nvbandwidth.tar.gz && rm nvbandwidth.tar.gz && \
     cd nvbandwidth-${NV_BANDWIDTH_VERSION} && \
     cmake -DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc -DCMAKE_CUDA_ARCHITECTURES="70;80;90" . && \
     make && \
@@ -129,8 +126,6 @@ LABEL maintainer="azurehpc-health-checks"
 
 SHELL ["/bin/bash", "-c"]
 
-ENV OFED_VERSION=23.07-0.5.1.2
-
 ENV AZ_NHC_ROOT="/azure-nhc"
 ENV MPI_BIN=/opt/openmpi/bin
 ENV MPI_INCLUDE=/opt/openmpi/include
@@ -145,7 +140,7 @@ WORKDIR ${AZ_NHC_ROOT}
 RUN apt-get update -y && DEBIAN_FRONTEND=noninteractive \
     apt-get install -y --no-install-recommends          \
     --allow-change-held-packages                        \
-    numactl curl sudo systemd wget perl                 \
+    numactl curl sudo systemd wget perl jq              \
     libgomp1 libcap2-bin hwloc                          \
     openssh-client net-tools bc                         \
     pciutils                                            \
@@ -155,11 +150,12 @@ RUN apt-get update -y && DEBIAN_FRONTEND=noninteractive \
     && rm -rf /var/lib/apt/lists/*
 
 # Install OFED user-space (runtime IB libraries)
-RUN cd /tmp && \
-    wget -q https://content.mellanox.com/ofed/MLNX_OFED-${OFED_VERSION}/MLNX_OFED_LINUX-${OFED_VERSION}-ubuntu22.04-x86_64.tgz && \
-    tar xzf MLNX_OFED_LINUX-${OFED_VERSION}-ubuntu22.04-x86_64.tgz && \
+COPY dockerfile/versions.json dockerfile/load-versions.sh /opt/nhc-build/
+RUN . /opt/nhc-build/load-versions.sh && cd /tmp && \
+    fetch_verify "${OFED_URL}" "${OFED_SHA256}" ofed.tgz && \
+    tar xzf ofed.tgz && \
     MLNX_OFED_LINUX-${OFED_VERSION}-ubuntu22.04-x86_64/mlnxofedinstall --user-space-only --without-fw-update --without-ucx-cuda --force && \
-    rm -rf /tmp/MLNX_OFED_LINUX*
+    rm -rf /tmp/MLNX_OFED_LINUX* /tmp/ofed.tgz
 
 # Copy compiled artifacts from builder
 COPY --from=builder /opt/openmpi          /opt/openmpi
