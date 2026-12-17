@@ -151,8 +151,11 @@ RUN apt-get update -y && DEBIAN_FRONTEND=noninteractive \
     pciutils                                            \
     libnccl2                                            \
     bats                                                \
+    python3 python3-pip                                 \
     && apt-get upgrade -y --allow-change-held-packages  \
     && rm -rf /var/lib/apt/lists/*
+
+RUN python3 -m pip install --no-cache-dir --no-deps nvidia-ml-py==13.580.126
 
 # Install OFED user-space (runtime IB libraries)
 RUN cd /tmp && \
@@ -182,6 +185,7 @@ RUN mkdir -p ${AZ_NHC_ROOT}/conf   \
 COPY LICENSE ${AZ_NHC_ROOT}/LICENSES/azure-nhc_LICENSE.txt
 COPY README.md ${AZ_NHC_ROOT}/README.md
 COPY customTests/*.nhc /etc/nhc/scripts/
+COPY customTests/azure_gpu_nvlink.py /etc/nhc/scripts/
 COPY conf ${AZ_NHC_ROOT}/default/conf
 COPY dockerfile/aznhc-entrypoint.sh ${AZ_NHC_ROOT}
 RUN chmod +x ${AZ_NHC_ROOT}/aznhc-entrypoint.sh

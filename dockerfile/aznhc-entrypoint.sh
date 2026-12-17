@@ -65,6 +65,9 @@ fi
 # Check if we mounted Custom test directory. If so update the custom tests.
 if [ -d "${AZ_NHC_ROOT}/customTests/" ]; then
     cp ${AZ_NHC_ROOT}/customTests/*.nhc /etc/nhc/scripts/
+    if [ -f "${AZ_NHC_ROOT}/customTests/azure_gpu_nvlink.py" ]; then
+        cp "${AZ_NHC_ROOT}/customTests/azure_gpu_nvlink.py" /etc/nhc/scripts/ || exit 1
+    fi
 fi
 
 # Run nhc
