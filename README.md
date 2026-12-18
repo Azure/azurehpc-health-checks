@@ -2,8 +2,6 @@
 
 [![Agnostic Unit Tests](https://github.com/Azure/azurehpc-health-checks/actions/workflows/agnostic-unit-tests.yml/badge.svg?branch=main&event=push)](https://github.com/Azure/azurehpc-health-checks/actions/workflows/agnostic-unit-tests.yml)
 
-The badge shows the unit-test status on `main`. For a proposed change, use the PR's **agnostic unit tests** check. This check does not validate live HPC hardware; see the [test guide](test/README.md) for hardware integration tests.
-
 ## Description ##
 
 AzureHPC Node Health Checks provides an automated suite of test that targets specific Azure HPC offerings. This is an extension of [LBNL Node Health Checks](https://github.com/mej/nhc). 
