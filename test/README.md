@@ -9,7 +9,7 @@ The unit test use [Bash Automated Testing System](https://github.com/bats-core/b
 
 The [run_tests script](./unit-tests/run_tests.sh) can be used to run integration tests. These are expected to run on HPC hardware. The run_tests script will attempt to install bats if it is not found.
 
-The [run_tests_agnostic script](./unit-tests/run_tests_agnostic.sh) doesn't require HPC hardware.
+The [run_tests_agnostic script](./unit-tests/run_tests_agnostic.sh) doesn't require HPC hardware. It runs automatically on pull requests via the [Agnostic Unit Tests workflow](../.github/workflows/agnostic-unit-tests.yml).
 
 ## Usage ##
 
